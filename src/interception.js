@@ -104,16 +104,17 @@ function searchFloor(query) {
 // A search column scrolled off screen skips its first load and loads once it scrolls into view:
 // a reload otherwise fires every column at once (7+ of the ~50/15min bucket). Answered empty
 // meanwhile; scrolling in kicks the search task so it loads on the scheduler's next tick.
+// "In view" means half the column, so one that only peeks in at the edge stays deferred.
 const deferredCols = new WeakSet();
 function deferOffscreen(query) {
     const target = normQuery(query);
     const sec = [...document.querySelectorAll("section.column")].find((c) => colQuery(c, tdColumn(c.getAttribute("data-column"))) === target);
     const vis = sec && tdColumn(sec.getAttribute("data-column"))?.visibility;
-    if (!vis || vis.visibleFraction >= 0.1) return false;
+    if (!vis || vis.visibleFraction >= 0.5) return false;
     if (!deferredCols.has(sec)) {
         deferredCols.add(sec);
         const io = new IntersectionObserver(([e]) => {
-            if (!e.isIntersecting) return;
+            if (e.intersectionRatio < 0.5) return;
             io.disconnect();
             deferredCols.delete(sec);
             try {
@@ -123,7 +124,7 @@ function deferOffscreen(query) {
                     if (task) task.cycleStartTime = 0;
                 }
             } catch {}
-        }, { threshold: 0.1 });
+        }, { threshold: 0.5 });
         io.observe(sec);
     }
     return true;

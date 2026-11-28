@@ -60,11 +60,11 @@
     if (!section) return $(input).trigger('uiInputSubmit');
     pendingSubmits.get(section)?.disconnect();
     const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
+      if (e.intersectionRatio < 0.5) return;
       io.disconnect();
       pendingSubmits.delete(section);
       $(section.querySelector(EDIT_BOX) || input).trigger('uiInputSubmit');
-    }, { threshold: 0.1 });
+    }, { threshold: 0.5 });
     pendingSubmits.set(section, io);
     io.observe(section);
   };
