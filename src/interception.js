@@ -197,7 +197,7 @@ function logApiRequest(url, method, status, rl, src, storage = {}, text = "") {
     const e = { t: Date.now(), tab: RATE_TAB, op, m: method, s: status, src,
                 vis: document.hidden ? "hidden" : document.hasFocus() ? "focus" : "blur" };
     if (rl) Object.assign(e, { rem: rl.remaining, lim: rl.limit, reset: rl.reset });
-    if (storage.stream) Object.assign(e, { stream: storage.stream, poll: storage.poll, floor: storage.floor && Math.round(storage.floor) });
+    if (storage.stream) Object.assign(e, { stream: storage.stream, poll: storage.poll, first: storage.first, caller: storage.caller, floor: storage.floor && Math.round(storage.floor) });
     if (typeof text === "string" && text.includes('"code":88')) e.err88 = true;
     const h = (ratePending.hourly[new Date(e.t).toISOString().slice(0, 13)] ??= {});
     h[op] = (h[op] || 0) + 1;
@@ -211,6 +211,8 @@ function logApiRequest(url, method, status, rl, src, storage = {}, text = "") {
     }
     rateSaveTimer ||= setTimeout(rateLogFlush, 30000);
 }
+// Who sent a non-poll load: the named frames of TweetDeck's call stack, to trace duplicate first loads.
+const rateCaller = () => new Error().stack.split("\n").slice(3, 16).map((l) => l.trim()).filter((l) => /^at [^h(]/.test(l)).map((l) => l.slice(3).replace(/ \(.*$/, "")).join(" < ");
 window.OTDlogRequest = (url, method, res) => logApiRequest(url, method, res.status, XApi.rateLimit(res), "fetch");
 window.OTDrateDebug = {
     log: () => (rateLogFlush(), rateLogLoad()),
@@ -646,6 +648,7 @@ function timelineRoute(spec) {
                 xhr.storage.stream = stream(params, xhr);
                 xhr.storage.poll = params.has("since_id");
                 xhr.storage.first = !xhr.storage.poll && !params.has("max_id");
+                if (!xhr.storage.poll && xhr.storage.stream.startsWith("search-")) xhr.storage.caller = rateCaller();
                 request(xhr, params, cursorFor(xhr.storage.stream, params, perTweet));
             } catch (e) {
                 console.error(e);
