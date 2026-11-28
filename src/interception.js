@@ -15,6 +15,7 @@ OTDLayout.backupHourly();
 setInterval(() => OTDLayout.backupHourly(), 60 * 60 * 1000);
 let seenNotifications = [];
 const timings = {}; // stream key → when its last request went out
+const firstLoads = {}; // stream key → { t, items, cursor } of its last fetched first page (routes with reuse)
 // Refresh cadence adapts to whether you're actually watching the tab. The guards below only
 // *cancel* TweetDeck's background polls, so these are floors on how often a real fetch escapes:
 // fast while the tab is focused, slower when the window's in the background, slowest when hidden
@@ -629,7 +630,8 @@ const notMuted = (t) => !t.user?.muting && !t.user?.blocking;
 //   stream(params, xhr) → stream key (may stash route state on xhr.storage)
 //   request(xhr, params, cursor) → sets modUrl (and storage.body when post: true)
 //   timeline(data) → the page's { instructions, responseObjects }
-// Optional: floor(xhr) poll gate, defer(xhr) to answer a first load empty, conversation prefix + keepThreaded(tweet, xhr), items(entries,
+// Optional: floor(xhr) poll gate, defer(xhr) to answer a first load empty, reuse (ms) to answer a first load
+// from that stream's last fetched one when it's younger (polls then fill the gap), conversation prefix + keepThreaded(tweet, xhr), items(entries,
 // data) for non-GraphQL pages, visible filter, sort: false, perTweet: false, finish(items, xhr,
 // page), wrap(items, bottomCursor, xhr) response shape. Other keys pass through onto the route.
 function timelineRoute(spec) {
@@ -654,6 +656,9 @@ function timelineRoute(spec) {
             const key = xhr.storage.stream;
             if (floor && xhr.storage.poll && Date.now() - (timings[key] ?? 0) < (xhr.storage.floor = floor(xhr))) {
                 xhr.storage.cancelled = true;
+            } else if (xhr.storage.first && Date.now() - (firstLoads[key]?.t ?? 0) < spec.reuse) {
+                xhr.storage.cancelled = true;
+                xhr.storage.reused = firstLoads[key];
             } else if (xhr.storage.first && spec.defer?.(xhr)) {
                 xhr.storage.cancelled = true;
             } else {
@@ -663,7 +668,8 @@ function timelineRoute(spec) {
         },
         sendHandler: (xhr, body) => sendOrEmulate(xhr, xhr.storage.body ?? body),
         afterRequest: (xhr) => {
-            if (xhr.storage.cancelled) return wrap([], null, xhr);
+            const reused = xhr.storage.reused;
+            if (xhr.storage.cancelled) return reused ? wrap(reused.items, reused.cursor, xhr) : wrap([], null, xhr);
             try {
                 const data = parseResponse(xhr);
                 const page = data && timeline(data);
@@ -674,7 +680,9 @@ function timelineRoute(spec) {
                 if (sort) sortByDate(items);
                 recordCursors(xhr.storage.stream, page, entries, items, perTweet);
                 spec.finish?.(items, xhr, page);
-                return wrap(items, findCursor(entries, "bottom", page.instructions) ?? null, xhr);
+                const cursor = findCursor(entries, "bottom", page.instructions) ?? null;
+                if (spec.reuse && xhr.storage.first) firstLoads[xhr.storage.stream] = { t: Date.now(), items, cursor };
+                return wrap(items, cursor, xhr);
             } catch (e) {
                 console.error(e);
                 return wrap([], null, xhr);
@@ -1085,6 +1093,9 @@ const proxyRoutes = [
         // you're back. Columns catch up on return, having idled past their floor.
         floor: (xhr) => searchLeader && !document.hidden ? searchFloor(xhr.storage.query) : Infinity,
         defer: (xhr) => deferOffscreen(xhr.storage.query),
+        // Toggling a column's filter off, or back to a value it just had, shows what that query
+        // returned minutes ago instead of spending the shared bucket on it again.
+        reuse: 5 * 60 * 1000,
         request: (xhr, params) => {
             let variables = {
                 rawQuery: params.get("q"),
