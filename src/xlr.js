@@ -423,11 +423,13 @@
         if (removeBtn.classList.contains('xlr-done')) return;
         const undo = markDone(removeBtn, `Removed @${username}`, article);
         if (!(await setListMember(username, listId, false))) return undo(`Couldn’t remove @${username}. Try again`);
-        // Removing from the primary list resets every other search column, as its reset icon would;
+        // Removing from the primary list resets the other list columns, as their reset icons would;
         // removing from a secondary list resets just that column to the primary's search.
-        if (listSearchCols()[0]?.contains(col)) {
-          for (const input of document.querySelectorAll(`section.column:has(.column-type-icon.icon-search) ${EDIT_BOX}`)) {
-            if (!col.contains(input)) setFilterDebounced(input, resetTarget(input.value), BROADCAST_DELAY);
+        const [primary, ...followers] = listSearchCols();
+        if (primary?.contains(col)) {
+          for (const c of followers) {
+            const input = c.querySelector(EDIT_BOX);
+            setFilterDebounced(input, resetTarget(input.value), BROADCAST_DELAY);
           }
         } else {
           const input = col.querySelector(EDIT_BOX);
