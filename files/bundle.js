@@ -40202,15 +40202,20 @@ document.body.addEventListener("click", function (e) {
                     })
                     .pop();
             }),
-            // The top mp4 is often 1080p at ~10 Mbps and slow to start. X's HLS playlist starts low and climbs to
-            // the same top rendition within seconds; Chrome plays it natively, so prefer it where supported.
+            // X's HLS playlist opens at its lowest rendition on every play, replays included, so play the top mp4
+            // when it is under ~25 MB: it starts sharp and replays from cache. Only bigger videos, where that mp4
+            // is slow to start, take HLS (Chrome plays it natively) and climb to the same top rendition.
             (TD.services.TwitterMedia.prototype.getPlaybackUrl = function () {
-                var e = this.entity.video_info.variants.find(function (e) {
-                    return "application/x-mpegURL" === e.content_type;
-                });
-                return e && document.createElement("video").canPlayType(e.content_type)
+                var t = this.chooseVideoVariant(),
+                    i = this.entity.video_info,
+                    e = i.variants.find(function (e) {
+                        return "application/x-mpegURL" === e.content_type;
+                    });
+                return e &&
+                    document.createElement("video").canPlayType(e.content_type) &&
+                    !(t && (t.bitrate * i.duration_millis) / 8e3 < 25e6)
                     ? e.url
-                    : this.chooseVideoVariant().url;
+                    : t.url;
             }),
             // X flags region-locked/withdrawn videos; every variant of those 403s, so say why instead of a
             // play button and a dead player. A getter so templates with the media on their context see it.
