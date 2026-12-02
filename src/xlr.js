@@ -1390,6 +1390,7 @@
           img.style.setProperty('--w', t.naturalWidth);
           img.style.setProperty('--h', t.naturalHeight);
           img.dataset.xlrPh = 'loading';
+          processMediaModal();   // sized now: choose the layout without waiting for the full photo
         };
         t.onload = hold;
         t.src = url;
