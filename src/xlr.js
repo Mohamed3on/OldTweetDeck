@@ -691,21 +691,35 @@
     { userId, count: 50, includePromotedContent: false }).then(r => r.json()).then((data) =>
       (data?.data?.user?.result?.timeline?.timeline?.instructions || []).flatMap(i => i.entries || [])
         .map(e => e.content?.itemContent?.user_results?.result).filter(Boolean)
-        .map(r => ({ name: r.core?.name || r.legacy?.name, img: r.avatar?.image_url || r.legacy?.profile_image_url_https })),
+        .map(r => ({ name: r.core?.name || r.legacy?.name, n: r.core?.screen_name || r.legacy?.screen_name, img: r.avatar?.image_url || r.legacy?.profile_image_url_https })),
     ).catch(() => { delete hcKnown[userId]; return []; });
-  // "Followed by A, B and N others you follow", led by up to three of their avatars.
+  // "Followed by A, B and N others you follow", led by up to three of their avatars. Names open
+  // the profile popup (rel="user"); "N others" unfolds the rest as linked avatar + name rows.
   const renderKnown = (known, userId) => knownFollowers(userId).then((followers) => {
     if (!followers.length) return;
     const n = followers.length - 2, more = followers.length >= 50 ? '+' : '';
-    const b = (t) => Object.assign(document.createElement('b'), { textContent: t });
+    const userLink = (f) => Object.assign(document.createElement('a'), { href: `https://twitter.com/${f.n}`, rel: 'user', target: '_blank' });
+    const b = (f) => { const a = userLink(f); a.append(Object.assign(document.createElement('b'), { textContent: f.name })); return a; };
     const avatars = document.createElement('span');
     avatars.className = 'xlr-hc-known-avatars';
     avatars.append(...followers.slice(0, 3).map(k => Object.assign(document.createElement('img'), { src: k.img, alt: '' })));
     const text = document.createElement('span');
-    text.append('Followed by ', b(followers[0].name));
-    if (followers.length === 2) text.append(' and ', b(followers[1].name));
-    if (n > 0) text.append(', ', b(followers[1].name), ` and ${n}${more} other${n === 1 && !more ? '' : 's'} you follow`);
+    text.append('Followed by ', b(followers[0]));
+    if (followers.length === 2) text.append(' and ', b(followers[1]));
     known.append(avatars, text);
+    if (n > 0) {
+      const others = Object.assign(document.createElement('button'), { type: 'button', className: 'xlr-hc-known-more', textContent: `${n}${more} other${n === 1 && !more ? '' : 's'} you follow` });
+      const all = Object.assign(document.createElement('div'), { className: 'xlr-hc-known-all', hidden: true });
+      all.append(...followers.slice(2).map((f) => {
+        const a = userLink(f);
+        a.append(Object.assign(document.createElement('img'), { src: f.img, alt: '' }), f.name);
+        return a;
+      }));
+      others.onclick = () => { all.hidden = !all.hidden; others.setAttribute('aria-expanded', !all.hidden); };
+      others.setAttribute('aria-expanded', 'false');
+      text.append(', ', b(followers[1]), ' and ', others);
+      known.append(all);
+    }
   });
   const hcAvatar = (u) => u.profile_image_url_https.replace('_normal.', '_bigger.');
   const pinSvg = mkSvg('M12 7c-1.93 0-3.5 1.57-3.5 3.5S10.07 14 12 14s3.5-1.57 3.5-3.5S13.93 7 12 7zm0 5c-.827 0-1.5-.673-1.5-1.5S11.173 9 12 9s1.5.673 1.5 1.5S12.827 12 12 12zm0-10c-4.687 0-8.5 3.813-8.5 8.5 0 5.967 7.621 11.116 7.945 11.332l.555.37.555-.37c.324-.216 7.945-5.365 7.945-11.332C20.5 5.813 16.687 2 12 2zm0 17.77c-1.665-1.241-6.5-5.196-6.5-9.27C5.5 6.916 8.416 4 12 4s6.5 2.916 6.5 6.5c0 4.073-4.835 8.028-6.5 9.27z');

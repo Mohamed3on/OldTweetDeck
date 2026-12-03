@@ -383,7 +383,7 @@ ul.tweet-detail-actions:has(.xlr-user-search-btn) > li {
 }
 .prf .xlr-prf-known .xlr-hc-known-avatars img:nth-child(2) { animation-delay: 40ms; }
 .prf .xlr-prf-known .xlr-hc-known-avatars img:nth-child(3) { animation-delay: 80ms; }
-.prf .xlr-prf-known > span:last-child { animation: xlr-hc-fade 200ms var(--xlr-ease-out) 80ms backwards; }
+.prf .xlr-prf-known > span:nth-child(2) { animation: xlr-hc-fade 200ms var(--xlr-ease-out) 80ms backwards; }
 @keyframes xlr-prf-known-pop { from { opacity: 0; transform: scale(0.9); } }
 @media (prefers-reduced-motion: reduce) {
   .prf .xlr-prf-known-wrap { transition: none; }
@@ -1153,8 +1153,36 @@ ul.tweet-detail-actions:has(.xlr-user-search-btn) > li {
   font-size: 13px;
   color: rgb(139, 152, 165);
   animation: xlr-hc-fade 0.2s var(--xlr-ease-out);
+  flex-wrap: wrap;
+  > span:nth-child(2) { flex: 1 1 0; min-width: 0; }
   b { font-weight: 600; color: rgb(231, 233, 234); }
+  a, .xlr-hc-known-more { color: inherit; }
+  a:hover, .xlr-hc-known-more:hover { text-decoration: underline; }
   &:empty { display: none; }
+}
+/* "N others you follow": a text button (0,2,0 beats TweetDeck's `html.dark button`). */
+.xlr-hc-known .xlr-hc-known-more {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  &:focus-visible { outline: 2px solid rgb(29, 155, 240); outline-offset: 2px; border-radius: 2px; }
+}
+/* Everyone else, unfolded: avatar + name links that wrap, scrolling past a few rows. */
+.xlr-hc-known .xlr-hc-known-all {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-height: 128px;
+  overflow-y: auto;
+  &[hidden] { display: none; }
+  a { display: inline-flex; align-items: center; gap: 5px; color: rgb(231, 233, 234); font-weight: 600; }
+  img { width: 18px; height: 18px; border-radius: 9999px; }
+  &::-webkit-scrollbar { width: 4px; }
+  &::-webkit-scrollbar-thumb { background: rgb(56, 60, 65); border-radius: 4px; }
 }
 .xlr-hc-known-avatars { display: flex; flex-shrink: 0; }
 .xlr-hc-known-avatars img {
