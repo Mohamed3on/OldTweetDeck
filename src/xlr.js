@@ -698,8 +698,8 @@
   const renderKnown = (known, userId) => knownFollowers(userId).then((followers) => {
     if (!followers.length) return;
     const n = followers.length - 2, more = followers.length >= 50 ? '+' : '';
-    const userLink = (f) => Object.assign(document.createElement('a'), { href: `https://twitter.com/${f.n}`, rel: 'user', target: '_blank', dir: 'auto' });
-    const b = (f) => { const a = userLink(f); a.append(Object.assign(document.createElement('b'), { textContent: f.name })); return a; };
+    const userLink = (f) => Object.assign(document.createElement('a'), { href: `https://twitter.com/${f.n}`, rel: 'user', target: '_blank' });
+    const b = (f) => { const a = userLink(f); a.append(Object.assign(document.createElement('b'), { textContent: f.name, dir: 'auto' })); return a; };
     const avatars = document.createElement('span');
     avatars.className = 'xlr-hc-known-avatars';
     avatars.append(...followers.slice(0, 3).map(k => Object.assign(document.createElement('img'), { src: k.img, alt: '' })));
@@ -709,16 +709,25 @@
     known.append(avatars, text);
     if (n > 0) {
       const others = Object.assign(document.createElement('button'), { type: 'button', className: 'xlr-hc-known-more', textContent: `${n}${more} other${n === 1 && !more ? '' : 's'} you follow` });
-      const all = Object.assign(document.createElement('div'), { className: 'xlr-hc-known-all', hidden: true });
+      const all = Object.assign(document.createElement('div'), { className: 'xlr-hc-known-all', inert: true });
       all.append(...followers.slice(2).map((f) => {
         const a = userLink(f);
-        a.append(Object.assign(document.createElement('img'), { src: f.img, alt: '' }), f.name);
+        a.append(Object.assign(document.createElement('img'), { src: f.img, alt: '' }), Object.assign(document.createElement('bdi'), { textContent: f.name }));
         return a;
       }));
-      others.onclick = () => { all.hidden = !all.hidden; others.setAttribute('aria-expanded', !all.hidden); };
+      // Unfolds in a 0fr → 1fr grid track (xlr.css), so the centred popup glides instead of jumping.
+      const unfold = Object.assign(document.createElement('div'), { className: 'xlr-hc-known-unfold' });
+      const clip = document.createElement('div');
+      clip.append(all);
+      unfold.append(clip);
+      others.onclick = () => {
+        const open = unfold.classList.toggle('xlr-open');
+        all.inert = !open;
+        others.setAttribute('aria-expanded', open);
+      };
       others.setAttribute('aria-expanded', 'false');
       text.append(', ', b(followers[1]), ' and ', others);
-      known.append(all);
+      known.append(unfold);
     }
   });
   const hcAvatar = (u) => u.profile_image_url_https.replace('_normal.', '_bigger.');

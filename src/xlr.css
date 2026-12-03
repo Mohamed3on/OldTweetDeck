@@ -386,7 +386,8 @@ ul.tweet-detail-actions:has(.xlr-user-search-btn) > li {
 .prf .xlr-prf-known > span:nth-child(2) { animation: xlr-hc-fade 200ms var(--xlr-ease-out) 80ms backwards; }
 @keyframes xlr-prf-known-pop { from { opacity: 0; transform: scale(0.9); } }
 @media (prefers-reduced-motion: reduce) {
-  .prf .xlr-prf-known-wrap { transition: none; }
+  .prf .xlr-prf-known-wrap,
+  .xlr-hc-known .xlr-hc-known-unfold { transition: none; }
   .prf .xlr-prf-known .xlr-hc-known-avatars img { animation-name: xlr-hc-fade; }
 }
 /* Follow follows the row's own convention — outlined when you don't, filled when you do (like
@@ -1148,7 +1149,7 @@ ul.tweet-detail-actions:has(.xlr-user-search-btn) > li {
 .xlr-hc-known {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0 8px;
   margin-top: 10px;
   font-size: 13px;
   color: rgb(139, 152, 165);
@@ -1176,17 +1177,30 @@ ul.tweet-detail-actions:has(.xlr-user-search-btn) > li {
   -webkit-tap-highlight-color: transparent;
   &:focus-visible { outline: 2px solid rgb(29, 155, 240); outline-offset: 2px; border-radius: 2px; }
 }
-/* Everyone else, unfolded: avatar + name links that wrap, scrolling past a few rows. */
+/* Everyone else, unfolded: avatar + name links that wrap, scrolling past a few rows. The list grows
+   open in a 0fr → 1fr track (like .xlr-prf-known-wrap) and its names fade in as it lands. */
+.xlr-hc-known .xlr-hc-known-unfold {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--xlr-ease-out);
+  > div { min-height: 0; overflow: hidden; }
+  &.xlr-open { grid-template-rows: 1fr; }
+  &.xlr-open a { opacity: 1; transition-delay: 70ms; }
+}
 .xlr-hc-known .xlr-hc-known-all {
   display: flex;
-  flex: 1 0 100%;
   flex-wrap: wrap;
   gap: 4px 12px;
+  padding-top: 8px;
   max-height: 128px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  &[hidden] { display: none; }
-  a { display: inline-flex; align-items: center; gap: 5px; color: rgb(231, 233, 234); font-weight: 600; }
+  a {
+    display: inline-flex; align-items: center; gap: 5px; color: rgb(231, 233, 234); font-weight: 600;
+    opacity: 0;
+    transition: opacity 150ms var(--xlr-ease-out);
+  }
   img { width: 18px; height: 18px; border-radius: 9999px; outline: 1px solid oklch(1 0 0 / 0.1); outline-offset: -1px; }
   &::-webkit-scrollbar { width: 4px; }
   &::-webkit-scrollbar-thumb { background: rgb(56, 60, 65); border-radius: 4px; }
