@@ -698,7 +698,7 @@
   const renderKnown = (known, userId) => knownFollowers(userId).then((followers) => {
     if (!followers.length) return;
     const n = followers.length - 2, more = followers.length >= 50 ? '+' : '';
-    const userLink = (f) => Object.assign(document.createElement('a'), { href: `https://twitter.com/${f.n}`, rel: 'user', target: '_blank' });
+    const userLink = (f) => Object.assign(document.createElement('a'), { href: `https://twitter.com/${f.n}`, rel: 'user', target: '_blank', dir: 'auto' });
     const b = (f) => { const a = userLink(f); a.append(Object.assign(document.createElement('b'), { textContent: f.name })); return a; };
     const avatars = document.createElement('span');
     avatars.className = 'xlr-hc-known-avatars';

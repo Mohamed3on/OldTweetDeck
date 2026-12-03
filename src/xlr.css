@@ -1156,18 +1156,24 @@ ul.tweet-detail-actions:has(.xlr-user-search-btn) > li {
   flex-wrap: wrap;
   > span:nth-child(2) { flex: 1 1 0; min-width: 0; }
   b { font-weight: 600; color: rgb(231, 233, 234); }
-  a, .xlr-hc-known-more { color: inherit; }
-  a:hover, .xlr-hc-known-more:hover { text-decoration: underline; }
+  a { color: inherit; }
+  @media (hover: hover) { a:hover, .xlr-hc-known-more:hover { text-decoration: underline; } }
   &:empty { display: none; }
 }
-/* "N others you follow": a text button (0,2,0 beats TweetDeck's `html.dark button`). */
-.xlr-hc-known .xlr-hc-known-more {
+/* "N others you follow": plain text that toggles. TweetDeck's `html.dark button:hover/:focus` (0,2,2)
+   paints a white pill with blue text, so the states are named here too (0,3,0). */
+.xlr-hc-known .xlr-hc-known-more,
+.xlr-hc-known .xlr-hc-known-more:is(:hover, :focus, :active) {
   display: inline;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: none;
+  box-shadow: none;
+  color: inherit;
   font: inherit;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   &:focus-visible { outline: 2px solid rgb(29, 155, 240); outline-offset: 2px; border-radius: 2px; }
 }
 /* Everyone else, unfolded: avatar + name links that wrap, scrolling past a few rows. */
@@ -1178,9 +1184,10 @@ ul.tweet-detail-actions:has(.xlr-user-search-btn) > li {
   gap: 4px 12px;
   max-height: 128px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   &[hidden] { display: none; }
   a { display: inline-flex; align-items: center; gap: 5px; color: rgb(231, 233, 234); font-weight: 600; }
-  img { width: 18px; height: 18px; border-radius: 9999px; }
+  img { width: 18px; height: 18px; border-radius: 9999px; outline: 1px solid oklch(1 0 0 / 0.1); outline-offset: -1px; }
   &::-webkit-scrollbar { width: 4px; }
   &::-webkit-scrollbar-thumb { background: rgb(56, 60, 65); border-radius: 4px; }
 }
