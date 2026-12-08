@@ -1448,3 +1448,33 @@ html.dark .js-search-in-popover .js-typeahead-item.is-selected {
   gap: 4px;
   height: 100%;
 }
+
+/* Polls (bundle.js draws them in place of TweetDeck's "Poll" link): one bar per choice, filled
+   to its share of the votes. Open polls you haven't voted in take a click on any choice. */
+.otd-poll {
+  display: flex; flex-direction: column; gap: 4px; margin-top: 6px;
+  .otd-poll-choice {
+    position: relative; display: flex; align-items: center; gap: 8px; width: 100%;
+    min-height: 28px; padding: 4px 8px; border: 0; border-radius: 6px; overflow: hidden;
+    background: color-mix(in srgb, currentColor 6%, transparent); color: inherit;
+    font: inherit; text-align: start; cursor: default;
+    /* Outranks TweetDeck's faded white `html.dark button[disabled]`. */
+    &:disabled { opacity: 1; background-color: color-mix(in srgb, currentColor 6%, transparent); }
+  }
+  .otd-poll-bar {
+    position: absolute; inset: 0 auto 0 0; border-radius: inherit;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    transition: width 300ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .otd-poll-label { position: relative; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .otd-poll-pct { position: relative; font-variant-numeric: tabular-nums; }
+  .is-leading { font-weight: bold; }
+  .is-selected .otd-poll-bar { background: color-mix(in srgb, rgb(29, 155, 240) 35%, transparent); }
+  .is-selected .otd-poll-label::after { content: " ✓"; color: rgb(29, 155, 240); }
+  &.otd-poll--open .otd-poll-choice {
+    cursor: pointer;
+    &:hover { box-shadow: inset 0 0 0 1px rgb(29, 155, 240); }
+    &:focus-visible { outline: 2px solid rgb(29, 155, 240); outline-offset: 1px; }
+  }
+  .otd-poll-meta { font-size: 12px; padding-top: 2px; }
+}

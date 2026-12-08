@@ -7831,7 +7831,9 @@ document.body.addEventListener("click", function (e) {
                             var e = this;
                             return (0, m.hasPoll)(this.props.card)
                                 ? l.default.createElement(g, {
-                                      link: this.props.cardContext.tweetPermalink,
+                                      card: this.props.card,
+                                      tweetId: this.props.legacyCardParams.id,
+                                      authorId: this.props.cardContext.tweetUserId,
                                   })
                                 : l.default.createElement(h.default, {
                                       cardData: this.props.card,
@@ -7852,23 +7854,101 @@ document.body.addEventListener("click", function (e) {
             );
         })(l.default.Component);
 
-        function g(e) {
-            var t = e.link;
-            return l.default.createElement(
-                "a",
-                {
-                    "data-testid": "pollBadge",
-                    className: "media-badge txt-size-variable--12 txt-mute",
-                    href: t,
-                    rel: "url",
-                    target: "_blank",
-                },
-                l.default.createElement("i", {
-                    className: "icon icon-poll txt-size-variable--15 align-top",
-                }),
-                " ",
-                (0, u.default)("Poll")
-            );
+        // OTD: TweetDeck only linked polls out to Twitter. Draw the choices with their live
+        // counts instead, and vote in place while the poll is open (XApi.vote).
+        class g extends l.default.Component {
+            constructor(e) {
+                super(e), (this.state = { voting: 0, failed: !1 });
+            }
+            vote(e) {
+                var t = this,
+                    i = this.props.card.binding_values,
+                    n = i["choice" + e + "_count"];
+                this.setState({ voting: e, failed: !1 }),
+                    XApi.vote(this.props.card, this.props.tweetId, e)
+                        .then(function (e) {
+                            if (!e.ok) throw e;
+                            return e.json();
+                        })
+                        .then(function (s) {
+                            var r = s.card && s.card.binding_values;
+                            Array.isArray(r) && (r = (0, m.convertCardFromGraphQL)(s.card).binding_values),
+                                (i.selected_choice = { type: "STRING", string_value: String(e) }),
+                                n && (n.string_value = String(+n.string_value + 1)),
+                                r && Object.assign(i, r),
+                                t.setState({ voting: 0 });
+                        })
+                        .catch(function () {
+                            t.setState({ voting: 0, failed: !0 });
+                        });
+            }
+            render() {
+                var e = this,
+                    t = this.props.card.binding_values || {},
+                    i = function (e) {
+                        return t[e] && t[e].string_value;
+                    },
+                    n = +i("selected_choice") || 0,
+                    s = i("end_datetime_utc"),
+                    r = s && TD.util.timeLeft(new Date(s), { longForm: !0, adjustSystemTime: !0 }),
+                    a = !(t.counts_are_final && t.counts_are_final.boolean_value) && r && "now" !== r,
+                    o = [1, 2, 3, 4]
+                        .map(function (e) {
+                            return { index: e, label: i("choice" + e + "_label"), count: +i("choice" + e + "_count") || 0 };
+                        })
+                        .filter(function (e) {
+                            return e.label;
+                        }),
+                    c = o.reduce(function (e, t) {
+                        return e + t.count;
+                    }, 0),
+                    d = Math.max.apply(null, o.map(function (e) { return e.count; })),
+                    h = TD.storage.accountController.getPreferredAccount("twitter"),
+                    f = a && !n && !this.state.voting && !(h && String(h.getUserID()) === String(this.props.authorId));
+                return l.default.createElement(
+                    "div",
+                    {
+                        className: "otd-poll" + (f ? " otd-poll--open" : ""),
+                        // Natively, so the click stops here: TweetDeck's document handlers would
+                        // otherwise also open the tweet.
+                        ref: function (t) {
+                            t &&
+                                !t.otdPoll &&
+                                ((t.otdPoll = !0),
+                                t.addEventListener("click", function (t) {
+                                    t.stopPropagation();
+                                    var i = t.target.closest("button");
+                                    i && !i.disabled && e.vote(+i.dataset.choice);
+                                }));
+                        },
+                    },
+                    o.map(function (t) {
+                        var i = c ? Math.round((t.count / c) * 100) : 0;
+                        return l.default.createElement(
+                            "button",
+                            {
+                                key: t.index,
+                                type: "button",
+                                disabled: !f,
+                                "data-choice": t.index,
+                                className:
+                                    "otd-poll-choice" +
+                                    (t.index === n || t.index === e.state.voting ? " is-selected" : "") +
+                                    (c && t.count === d ? " is-leading" : ""),
+                            },
+                            l.default.createElement("span", { className: "otd-poll-bar", style: { width: i + "%" } }),
+                            l.default.createElement("span", { className: "otd-poll-label" }, t.label),
+                            l.default.createElement("span", { className: "otd-poll-pct" }, i + "%")
+                        );
+                    }),
+                    l.default.createElement(
+                        "div",
+                        { className: "otd-poll-meta txt-mute" },
+                        c.toLocaleString() + " vote" + (1 === c ? "" : "s") + " · " + (a ? r : "Final results"),
+                        this.state.failed ? " · Vote failed" : ""
+                    )
+                );
+            }
         }
         t.default = p;
     },

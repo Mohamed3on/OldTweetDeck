@@ -98,6 +98,21 @@ window.XApi = (() => {
     type: 'application/x-www-form-urlencoded; charset=UTF-8',
   });
 
+  // Poll vote, on the cards service. Its CORS rejects x-client-transaction-id and x-client-uuid,
+  // so it goes out unsigned. Resolves to the fetch Response: { card: { binding_values } } with the
+  // new counts and selected_choice.
+  const vote = (card, tweetId, choice) => fetch('https://caps.x.com/v2/capi/passthrough/1', {
+    method: 'POST', credentials: 'include',
+    headers: { ...headers(), 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      'twitter:string:card_uri': card.url,
+      'twitter:long:original_tweet_id': tweetId,
+      'twitter:string:response_card_name': card.name,
+      'twitter:string:cards_platform': 'Web-12',
+      'twitter:string:selected_choice': choice,
+    }),
+  });
+
   // x-rate-limit-* off a Response or an XHR: { remaining, reset (ms epoch), limit }, or null if absent.
   const rateLimit = (r) => {
     const h = (k) => r.headers ? r.headers.get(k) : r.getResponseHeader(k);
@@ -110,5 +125,5 @@ window.XApi = (() => {
     };
   };
 
-  return { gql, get, rest, url, body, headers, rateLimit };
+  return { gql, get, rest, vote, url, body, headers, rateLimit };
 })();
