@@ -81,6 +81,16 @@ function searchSpent() {
     showToast(`Search rate limit reached — searches resume in ${Math.ceil((until - now) / 60000)} min.`, { dedupeMs: 60000 });
     return true;
 }
+// A hidden tab doesn't poll search: nobody's watching, so the shared bucket is saved for when
+// you're back. Columns catch up on return, having idled past their floor.
+const searchPollFloor = (xhr) => searchLeader && !document.hidden ? searchFloor(xhr.storage.query) : Infinity;
+const firstTries = {}; // stream key → when its last first load went out
+function searchRetryTooSoon(xhr) {
+    const key = xhr.storage.stream, now = Date.now();
+    if (now - (firstTries[key] ?? -Infinity) < searchPollFloor(xhr)) return true;
+    firstTries[key] = now; // last check before it goes out
+    return false;
+}
 function searchFloor(query) {
     const target = normQuery(query);
     const cols = []; // every search column, DOM order = left→right, with how much of it is on screen
@@ -1110,12 +1120,10 @@ const proxyRoutes = [
             xhr.storage.query = params.get("q").replace(/\s*\b(since_id|max_id):(\d+)/g, (_, op, id) => (params.set(op, id), "")).trim();
             return `search-${xhr.storage.query}`;
         },
-        // A hidden tab doesn't poll search: nobody's watching, so the shared bucket is saved for when
-        // you're back. Columns catch up on return, having idled past their floor.
-        floor: (xhr) => searchLeader && !document.hidden ? searchFloor(xhr.storage.query) : Infinity,
-        // While the bucket is spent, a first load waits too: a column whose load was refused retries
-        // on every scheduler tick, and each retry would go out and be refused again.
-        defer: (xhr) => searchSpent() || deferOffscreen(xhr.storage.query),
+        floor: searchPollFloor,
+        // A first load that already went out paces like a poll: one that failed, or found nothing, has
+        // no tweet to poll from, so every scheduler tick asks for the first page again.
+        defer: (xhr) => searchSpent() || deferOffscreen(xhr.storage.query) || searchRetryTooSoon(xhr),
         // Toggling a column's filter off, or back to a value it just had, shows what that query
         // returned minutes ago instead of spending the shared bucket on it again.
         reuse: 5 * 60 * 1000,
