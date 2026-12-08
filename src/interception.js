@@ -28,9 +28,6 @@ function pollFloor() {
     if (Date.now() < rateCoolUntil || document.hidden) return IDLE_INTERVAL;
     return document.hasFocus() ? refreshInterval : BLURRED_INTERVAL;
 }
-// TweetDeck can't refresh search faster than it polls, so hint its own timer a bit under the
-// current floor; the guard is still the real governor of how often a request actually goes out.
-const searchPollHint = (query) => Math.max(6, Math.round((query != null ? searchFloor(query) : pollFloor()) / 2000));
 // Per-column gating: TweetDeck tracks how much of each column is scrolled into view
 // (column.visibility.visibleFraction — 1 on-screen, 0 off-screen). Match an intercepted poll to
 // its column by feed type + search text, and back a scrolled-off column down to IDLE — no point
@@ -78,6 +75,12 @@ function searchBudgetNow() {
     if (!reset || reset <= now) return { remaining: limit, msLeft: SEARCH_WINDOW }; // unknown/expired → fresh window
     return { remaining: Math.max(1, remaining), msLeft: reset - now };
 }
+function searchSpent() {
+    const now = Date.now(), until = Math.max(rateCoolUntil, searchBudget.remaining === 0 ? searchBudget.reset : 0);
+    if (until <= now) return false;
+    showToast(`Search rate limit reached — searches resume in ${Math.ceil((until - now) / 60000)} min.`, { dedupeMs: 60000 });
+    return true;
+}
 function searchFloor(query) {
     const target = normQuery(query);
     const cols = []; // every search column, DOM order = left→right, with how much of it is on screen
@@ -100,6 +103,20 @@ function searchFloor(query) {
     const { remaining, msLeft } = searchBudgetNow();
     const paced = msLeft * sumW / (remaining * SEARCH_SAFETY * w);
     return Math.max(pollFloor(), Math.min(paced, SEARCH_WINDOW));
+}
+// TweetDeck runs one timer for every search column and paces it off the rate-limit headers: it
+// holds 10 requests back and splits the rest evenly across columns, on screen or not, so once the
+// bucket runs low every column polls minutes apart. Tick it every few seconds instead and leave the
+// pacing to searchFloor: a tick it holds back is answered empty and spends nothing.
+const SEARCH_TICK = 5; // seconds
+let searchTimerPaced = false;
+function paceSearchTimer() {
+    const fs = window.TD?.controller?.feedScheduler;
+    if (searchTimerPaced || !fs) return;
+    searchTimerPaced = true;
+    const calc = fs._calculatePeriod;
+    fs._calculatePeriod = function (task) { return task.feedType === "search" ? SEARCH_TICK : calc.call(this, task); };
+    for (const acct of Object.values(fs._taskIndex)) if (acct.search) fs._setPeriodicTask(acct.search);
 }
 // A search column scrolled off screen skips its first load and loads once it scrolls into view:
 // a reload otherwise fires every column at once (7+ of the ~50/15min bucket). Answered empty
@@ -147,7 +164,7 @@ document.addEventListener("visibilitychange", () => {
     if (document.hidden || Date.now() < rateCoolUntil) return;
     for (const k in timings) if (!k.startsWith("search-")) timings[k] = 0;
     // …and fire every feed's poll on the scheduler's next 1s tick instead of waiting out
-    // TweetDeck's own timer (minutes for search, which was hinted slow while hidden).
+    // TweetDeck's own timer.
     try {
         const { feedScheduler, scheduler } = window.TD.controller;
         for (const acct of Object.values(feedScheduler._taskIndex))
@@ -1096,11 +1113,14 @@ const proxyRoutes = [
         // A hidden tab doesn't poll search: nobody's watching, so the shared bucket is saved for when
         // you're back. Columns catch up on return, having idled past their floor.
         floor: (xhr) => searchLeader && !document.hidden ? searchFloor(xhr.storage.query) : Infinity,
-        defer: (xhr) => deferOffscreen(xhr.storage.query),
+        // While the bucket is spent, a first load waits too: a column whose load was refused retries
+        // on every scheduler tick, and each retry would go out and be refused again.
+        defer: (xhr) => searchSpent() || deferOffscreen(xhr.storage.query),
         // Toggling a column's filter off, or back to a value it just had, shows what that query
         // returned minutes ago instead of spending the shared bucket on it again.
         reuse: 5 * 60 * 1000,
         request: (xhr, params) => {
+            paceSearchTimer();
             let variables = {
                 rawQuery: params.get("q"),
                 count: 20,
@@ -1113,7 +1133,7 @@ const proxyRoutes = [
         },
         timeline: (data) => data.data?.search_by_raw_query?.search_timeline?.timeline,
         wrap: (tweets, cursor, xhr) => ({
-            metadata: { cursor, refresh_interval_in_sec: searchPollHint(xhr.storage.query) },
+            metadata: { cursor },
             modules: tweets.map((t) => ({ status: { data: t } })),
         }),
     }),
